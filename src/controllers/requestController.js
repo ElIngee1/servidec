@@ -8,18 +8,26 @@ const getCategories = async (req, res) => {
     let categories = await prisma.categories.findMany();
 
     if (categories.length === 0) {
+      
       await prisma.categories.createMany({
         data: [
           { name: 'Plomería', description: 'Reparación de cañerías, grifería y destapaciones' },
           { name: 'Electricidad', description: 'Instalaciones eléctricas, tableros y urgencias' },
           { name: 'Gasista', description: 'Instalación y reparación de artefactos a gas' },
           { name: 'Cerrajería', description: 'Apertura de puertas y cambio de cerraduras 24hs' },
-          { name: 'Aire Acondicionado', description: 'Instalación, carga de gas y mantenimiento' }
+          { name: 'Aire Acondicionado', description: 'Instalación, carga de gas y mantenimiento' },
+          { name: 'Otros', description: 'Otro tipo de rubro' }
         ]
       });
       categories = await prisma.categories.findMany();
     }
 
+    if (!categories.some(c => c.name === 'Otros')) {
+  await prisma.categories.create({
+    data: { name: 'Otros', description: 'Otro tipo de rubro' }
+  });
+  categories = await prisma.categories.findMany();
+}
     res.json({ ok: true, categories });
   } catch (error) {
     console.error(error);
