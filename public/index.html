@@ -248,6 +248,9 @@
         <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold rounded-3">
           <i class="bi bi-key-fill"></i> Entrar a Servidec
         </button>
+        <div class="text-center mt-3 small text-muted">
+          ¿Todavía no tenés cuenta? <a href="#" class="fw-semibold text-primary text-decoration-none" onclick="showView('registro')">Registrate gratis acá</a>
+        </div>
       </form>
     </section>
 
@@ -276,6 +279,7 @@
     <button class="active" data-view="trabajos" onclick="showView('trabajos')"><i class="bi bi-briefcase"></i><span>Trabajos</span></button>
     <button class="provider-only d-none" data-view="publicar" onclick="showView('publicar')"><i class="bi bi-plus-circle"></i><span>Publicar</span></button>
     <button class="auth-only d-none" data-view="solicitudes" onclick="showView('solicitudes')"><i class="bi bi-list-check"></i><span>Pedidos</span></button>
+    <button class="guest-only" data-view="registro" onclick="showView('registro')"><i class="bi bi-person-plus"></i><span>Registro</span></button>
     <button class="guest-only" data-view="acceso" onclick="showView('acceso')"><i class="bi bi-box-arrow-in-right"></i><span>Acceso</span></button>
     <button class="auth-only d-none" data-view="perfil" onclick="showView('perfil')"><i class="bi bi-person-circle"></i><span>Perfil</span></button>
   </nav>

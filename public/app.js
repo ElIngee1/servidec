@@ -294,27 +294,58 @@ async function handleCreateService(e) {
   }
 }
 
-// Capturar Geolocalización HTML5
+// Capturar Geolocalización HTML5 de Alta Precisión + Dirección automática
 function captureGPS() {
   const statusEl = document.getElementById('gpsStatus');
+  const addressInput = document.getElementById('regAddress');
+
   if (!navigator.geolocation) {
     statusEl.textContent = 'Tu navegador no soporta geolocalización.';
     return;
   }
-  statusEl.textContent = 'Obteniendo coordenadas GPS...';
+
+  statusEl.innerHTML = '<span class="text-primary">Obteniendo ubicación exacta por GPS...</span>';
+
   navigator.geolocation.getCurrentPosition(
-    (pos) => {
-      userCoords = { lat: pos.coords.latitude.toFixed(4), lon: pos.coords.longitude.toFixed(4) };
+    async (pos) => {
+      const lat = Number(pos.coords.latitude.toFixed(6));
+      const lon = Number(pos.coords.longitude.toFixed(6));
+      const accuracy = Math.round(pos.coords.accuracy);
+
+      userCoords = { lat, lon, accuracy };
       localStorage.setItem('servidec_coords', JSON.stringify(userCoords));
-      statusEl.innerHTML = `<span class="text-success fw-semibold">✔ GPS Activo: Lat ${userCoords.lat}, Lon ${userCoords.lon}</span>`;
+
+      statusEl.innerHTML = `<span class="text-success fw-semibold">✔ GPS Activo: Lat ${lat}, Lon ${lon} (±${accuracy}m)</span>`;
+
+      if (addressInput && !addressInput.value.trim()) {
+        try {
+          const geoRes = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}`);
+          const geoData = await geoRes.json();
+          if (geoData && geoData.address) {
+            const calle = geoData.address.road || '';
+            const altura = geoData.address.house_number || '';
+            const ciudad = geoData.address.city || geoData.address.town || geoData.address.suburb || '';
+            const dirFormateada = `${calle} ${altura}${ciudad ? ', ' + ciudad : ''}`.trim();
+            if (dirFormateada) addressInput.value = dirFormateada;
+          }
+        } catch (_) {}
+      }
     },
-    () => {
-      statusEl.textContent = 'No se pudo obtener ubicación. Podés ingresarla manualmente abajo.';
+    (err) => {
+      const msg = err.code === 1
+        ? 'Permiso de ubicación denegado. Habilitalo en el navegador o ingresá tu dirección abajo.'
+        : 'No se pudo obtener señal GPS precisa. Ingresá tu dirección manualmente abajo.';
+      statusEl.innerHTML = `<span class="text-danger">${msg}</span>`;
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 12000,
+      maximumAge: 0
     }
   );
 }
 
-// Registro (/api/auth/register)
+// Registro (/api/auth/register) enviando ubicación y coordenadas reales
 async function handleRegister(e) {
   e.preventDefault();
   const payload = {
@@ -323,7 +354,10 @@ async function handleRegister(e) {
     lastname: document.getElementById('regLastname').value,
     phone: document.getElementById('regPhone').value,
     email: document.getElementById('regEmail').value,
-    password: document.getElementById('regPassword').value
+    password: document.getElementById('regPassword').value,
+    location: document.getElementById('regAddress')?.value.trim() || null,
+    latitude: userCoords?.lat || null,
+    longitude: userCoords?.lon || null
   };
 
   try {
