@@ -3,10 +3,6 @@ let token = localStorage.getItem('servidec_token') || null;
 let selectedService = null;
 let userCoords = JSON.parse(localStorage.getItem('servidec_coords') || 'null');
 
-const SERVIDEC_ALIAS = 'servidec.pago.mp';
-const SERVIDEC_CVU = '0000003100055983365934';
-const qrImgUrl = '/qr1.jpeg';
-
 // Registrar Service Worker para PWA
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(console.error);
@@ -17,6 +13,35 @@ document.addEventListener('DOMContentLoaded', () => {
   updateUIByRole();
   loadCategories();
   loadServices();
+
+  // Detectar retorno desde Mercado Pago (OAuth o Checkout Pro)
+  const params = new URLSearchParams(window.location.search);
+  const mpStatus = params.get('mp_status');
+  const payStatus = params.get('payment_status');
+
+  if (mpStatus === 'connected') {
+    alert('¡Cuenta de Mercado Pago vinculada con éxito! Ya podés recibir pagos automáticos (90% neto).');
+    window.history.replaceState({}, document.title, '/');
+    showView('perfil');
+  } else if (mpStatus === 'error') {
+    alert('No se pudo vincular la cuenta de Mercado Pago. Intentá nuevamente.');
+    window.history.replaceState({}, document.title, '/');
+    showView('perfil');
+  }
+
+  if (payStatus === 'success') {
+    alert('¡Pago aprobado en Mercado Pago! El trabajo fue registrado y los fondos se dividieron automáticamente.');
+    window.history.replaceState({}, document.title, '/');
+    showView('solicitudes');
+  } else if (payStatus === 'failure') {
+    alert('El pago fue rechazado o cancelado en Mercado Pago.');
+    window.history.replaceState({}, document.title, '/');
+    showView('trabajos');
+  } else if (payStatus === 'pending') {
+    alert('Tu pago quedó pendiente de acreditación en Mercado Pago.');
+    window.history.replaceState({}, document.title, '/');
+    showView('solicitudes');
+  }
 });
 
 // Cambiar entre vistas
@@ -38,8 +63,8 @@ function showView(viewName) {
     const priceEl = document.getElementById('mpServicePrice');
     if (titleEl) titleEl.value = 'Ningún servicio seleccionado (elegí uno en Trabajos)';
     if (priceEl) priceEl.textContent = '$0 ARS';
-    const qrBox = document.getElementById('servidecQrPaymentBox');
-    if (qrBox) qrBox.innerHTML = '';
+    const infoBox = document.getElementById('servidecSplitInfoBox');
+    if (infoBox) infoBox.innerHTML = '';
   }
 }
 
@@ -109,7 +134,7 @@ async function loadServices() {
             <div>
               <div class="fw-bold text-success fs-5 mb-3">$${Number(srv.price).toLocaleString('es-AR')} ARS</div>
               <button class="btn btn-mp w-100 mb-2" onclick='goToCheckout(${safeSrv})'>
-                <i class="bi bi-qr-code-scan"></i> Contratar y Pagar (QR / CVU)
+                <i class="bi bi-shield-check"></i> Contratar con Mercado Pago
               </button>
               ${provPhone ? `<a href="https://wa.me/549${provPhone.replace(/\D/g, '')}" target="_blank" class="btn btn-outline-secondary w-100 rounded-3">Contactar por WhatsApp</a>` : ''}
             </div>
@@ -122,20 +147,7 @@ async function loadServices() {
   }
 }
 
-// Copiar texto al portapapeles con feedback visual
-function copyPaymentData(text, btnEl) {
-  navigator.clipboard.writeText(text).then(() => {
-    const original = btnEl.innerHTML;
-    btnEl.innerHTML = '<i class="bi bi-check2"></i> Copiado';
-    btnEl.classList.replace('btn-outline-primary', 'btn-success');
-    setTimeout(() => {
-      btnEl.innerHTML = original;
-      btnEl.classList.replace('btn-success', 'btn-outline-primary');
-    }, 1800);
-  });
-}
-
-// Ir al checkout con QR y CVU/Alias de Servidec
+// Ir al resumen de Checkout Pro
 function goToCheckout(srv) {
   if (!token) {
     alert('Iniciá sesión para contratar un servicio.');
@@ -155,53 +167,21 @@ function goToCheckout(srv) {
   document.getElementById('mpServiceTitle').value = `${srv.title} — ${srv.users?.name || 'Prestador'}`;
   document.getElementById('mpServicePrice').textContent = `$${monto.toLocaleString('es-AR')} ARS`;
 
-  // Inyectar tarjeta de QR + CVU/Alias de Servidec dentro de la vista de pago
   const mpView = document.getElementById('view-mercadopago');
-  let qrBox = document.getElementById('servidecQrPaymentBox');
-  if (!qrBox && mpView) {
-    qrBox = document.createElement('div');
-    qrBox.id = 'servidecQrPaymentBox';
+  let infoBox = document.getElementById('servidecSplitInfoBox');
+  if (!infoBox && mpView) {
+    infoBox = document.createElement('div');
+    infoBox.id = 'servidecSplitInfoBox';
     const priceEl = document.getElementById('mpServicePrice');
     if (priceEl && priceEl.parentElement) {
-      priceEl.parentElement.insertAdjacentElement('afterend', qrBox);
+      priceEl.parentElement.insertAdjacentElement('afterend', infoBox);
     }
   }
 
-  if (qrBox) {
-    const qrPayload = encodeURIComponent(`SERVIDEC-MP|CVU:${SERVIDEC_CVU}|ALIAS:${SERVIDEC_ALIAS}|MONTO:${monto}|SRV:${srv.idservices}`);
-    const qrImgUrl = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=${qrPayload}`;
-
-    qrBox.innerHTML = `
-      <div class="border rounded-4 p-3 my-3 bg-light text-center">
-        <div class="fw-bold text-primary mb-1"><i class="bi bi-qr-code-scan"></i> Escaneá con Mercado Pago o transferí al CVU de Servidec</div>
-        <div class="small text-muted mb-3">Cuenta recaudadora oficial: <strong>Daniel Ezequiel Cisneros (Mercado Pago)</strong></div>
-        
-        <img src="${qrImgUrl}" alt="QR Mercado Pago Servidec" class="img-fluid rounded-3 border bg-white p-2 mb-3" style="width:170px;height:170px;">
-
-        <div class="text-start bg-white p-3 rounded-3 border mb-2">
-          <div class="d-flex justify-content-between align-items-center mb-2 pb-2 border-bottom">
-            <div>
-              <div class="small text-muted">Alias Mercado Pago</div>
-              <div class="fw-bold font-monospace">${SERVIDEC_ALIAS}</div>
-            </div>
-            <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyPaymentData('${SERVIDEC_ALIAS}', this)">
-              <i class="bi bi-clipboard"></i> Copiar
-            </button>
-          </div>
-          <div class="d-flex justify-content-between align-items-center">
-            <div>
-              <div class="small text-muted">CVU Mercado Pago</div>
-              <div class="fw-bold font-monospace">${SERVIDEC_CVU}</div>
-            </div>
-            <button type="button" class="btn btn-sm btn-outline-primary" onclick="copyPaymentData('${SERVIDEC_CVU}', this)">
-              <i class="bi bi-clipboard"></i> Copiar
-            </button>
-          </div>
-        </div>
-
-        <div class="alert alert-info py-2 px-3 small text-start mb-0">
-          <i class="bi bi-shield-check"></i> <strong>Garantía Escrow (90% / 10%):</strong> Tu pago de <strong>$${monto.toLocaleString('es-AR')}</strong> queda retenido en Servidec. Cuando el prestador finalice el trabajo, se le acredita el <strong>90% ($${netoPrestador.toLocaleString('es-AR')})</strong> y el <strong>10% ($${comisionApp.toLocaleString('es-AR')})</strong> corresponde a comisión de plataforma.
-        </div>
+  if (infoBox) {
+    infoBox.innerHTML = `
+      <div class="alert alert-info py-2 px-3 small my-3 mb-3">
+        <i class="bi bi-shield-check"></i> <strong>Checkout Pro Marketplace (Split Automático 90% / 10%):</strong> Al confirmar, serás redirigido a la pasarela oficial de Mercado Pago. El <strong>90% ($${netoPrestador.toLocaleString('es-AR')})</strong> se liquida directamente al prestador y el <strong>10% ($${comisionApp.toLocaleString('es-AR')})</strong> corresponde a la comisión de Servidec.
       </div>
     `;
   }
@@ -209,7 +189,7 @@ function goToCheckout(srv) {
   showView('mercadopago');
 }
 
-// Confirmar transferencia realizada y registrar pago en custodia
+// Crear preferencia en Mercado Pago y redirigir a Checkout Pro (o registrar si es Efectivo)
 async function confirmHireAndPay() {
   if (!selectedService) {
     alert('Primero elegí un servicio desde la pestaña Trabajos.');
@@ -218,10 +198,47 @@ async function confirmHireAndPay() {
   }
 
   const method = document.querySelector('input[name="payMethod"]:checked')?.value || 'MERCADOPAGO';
-  const address = document.getElementById('mpAddress').value || 'Domicilio registrado del cliente';
+  const address = document.getElementById('mpAddress').value.trim();
 
+  if (!address) {
+    alert('Ingresá la dirección de visita antes de continuar.');
+    document.getElementById('mpAddress').focus();
+    return;
+  }
+
+  // Si elige pagar en efectivo en domicilio, se crea la solicitud directa
+  if (method === 'CASH') {
+    try {
+      const res = await fetch('/api/solicitudes', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          service_id: selectedService.idservices,
+          address,
+          payment_method: 'CASH',
+          details: 'Pago en efectivo al finalizar el trabajo'
+        })
+      });
+      const data = await res.json();
+      if (data.ok) {
+        alert('¡Solicitud enviada! Abonarás en efectivo directamente al prestador al finalizar.');
+        selectedService = null;
+        showView('solicitudes');
+      } else {
+        alert(data.mensaje || 'Error al crear la solicitud');
+      }
+    } catch (err) {
+      alert('Error de conexión con el servidor');
+    }
+    return;
+  }
+
+  // Flujo oficial Mercado Pago Checkout Pro con Split 90/10
   try {
-    const res = await fetch('/api/solicitudes', {
+    const res = await fetch('/api/mp/create-preference', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -229,22 +246,19 @@ async function confirmHireAndPay() {
       },
       body: JSON.stringify({
         service_id: selectedService.idservices,
-        address,
-        payment_method: method,
-        details: `Transferencia a ${SERVIDEC_ALIAS} (${method})`
+        address
       })
     });
 
     const data = await res.json();
-    if (data.ok) {
-      alert('¡Transferencia registrada! El dinero quedó protegido en custodia de Servidec hasta que se complete el trabajo.');
-      selectedService = null;
-      showView('solicitudes');
+    if (data.ok && data.init_point) {
+      window.location.href = data.init_point;
     } else {
-      alert(data.mensaje || 'Error al procesar la solicitud');
+      alert(data.mensaje || 'No se pudo iniciar el pago en Mercado Pago. Verificá que el prestador tenga su cuenta vinculada.');
     }
   } catch (err) {
-    alert('Error de conexión con el servidor');
+    console.error('Error iniciando Checkout Pro:', err);
+    alert('Error de conexión al generar el pago con Mercado Pago.');
   }
 }
 
@@ -398,7 +412,7 @@ async function loadMyRequests() {
             <div class="card border-0 shadow-sm p-3 rounded-4 bg-warning bg-opacity-10">
               <div class="small text-muted fw-semibold">
                 <i class="bi bi-shield-lock-fill text-warning"></i>
-                ${isProviderUser ? 'A cobrar al finalizar (90% neto en custodia)' : 'Dinero Transferido en Custodia Servidec'}
+                ${isProviderUser ? 'Trabajos en curso (90% neto)' : 'Trabajos activos abonados'}
               </div>
               <div class="fs-4 fw-bold text-dark mt-1">$${retenidoBruto.toLocaleString('es-AR')} ARS</div>
             </div>
@@ -407,10 +421,10 @@ async function loadMyRequests() {
             <div class="card border-0 shadow-sm p-3 rounded-4 bg-success bg-opacity-10">
               <div class="small text-muted fw-semibold">
                 <i class="bi bi-wallet2 text-success"></i>
-                ${isProviderUser ? 'Saldo Acreditado al Prestador (90% ya liberado)' : 'Total Liberado por Trabajos Completados'}
+                ${isProviderUser ? 'Total Cobrado Neto (90%)' : 'Total por Trabajos Completados'}
               </div>
               <div class="fs-4 fw-bold text-success mt-1">$${acreditadoNeto.toLocaleString('es-AR')} ARS</div>
-              ${isProviderUser ? `<div class="small text-muted">Comisión plataforma descontada (10%): $${comisionTotal.toLocaleString('es-AR')} ARS</div>` : ''}
+              ${isProviderUser ? `<div class="small text-muted">Comisión plataforma (10%): $${comisionTotal.toLocaleString('es-AR')} ARS</div>` : ''}
             </div>
           </div>
         </div>
@@ -428,10 +442,10 @@ async function loadMyRequests() {
       const metodo = req.payments?.payment_method || 'MERCADOPAGO';
 
       const escrowText = req.status === 'COMPLETED'
-        ? `<span class="text-success fw-semibold">✔ Acreditado 90% ($${netoPrestador.toLocaleString('es-AR')}) al prestador · 10% Servidec ($${comisionServidec.toLocaleString('es-AR')})</span>`
+        ? `<span class="text-success fw-semibold">✔ Liquidado 90% ($${netoPrestador.toLocaleString('es-AR')}) al prestador · 10% Servidec ($${comisionServidec.toLocaleString('es-AR')})</span>`
         : req.status === 'REJECTED'
-          ? '<span class="text-danger fw-semibold">✖ Reembolsado / Cancelado</span>'
-          : `<span class="text-warning-emphasis fw-semibold">🔒 En custodia de Servidec (90% prestador: $${netoPrestador.toLocaleString('es-AR')} | 10% app: $${comisionServidec.toLocaleString('es-AR')})</span>`;
+          ? '<span class="text-danger fw-semibold">✖ Rechazado / Cancelado</span>'
+          : `<span class="text-primary fw-semibold">💳 Split MP: 90% prestador ($${netoPrestador.toLocaleString('es-AR')}) | 10% app ($${comisionServidec.toLocaleString('es-AR')})</span>`;
 
       const otherPerson = isProvider
         ? req.users_requests_client_idTousers
@@ -446,7 +460,7 @@ async function loadMyRequests() {
               <span class="badge bg-${badgeColor}">${statusLabel}</span>
             </div>
             <div class="fw-bold text-dark mb-2">
-              Total cliente: $${montoTotal.toLocaleString('es-AR')} ARS 
+              Total: $${montoTotal.toLocaleString('es-AR')} ARS 
               <span class="badge bg-light text-dark border ms-1">${metodo}</span>
             </div>
             ${otherPerson ? `<div class="small text-muted mb-1"><strong>${otherLabel}:</strong> ${otherPerson.name} ${otherPerson.lastname || ''} ${otherPerson.phone ? `(${otherPerson.phone})` : ''}</div>` : ''}
@@ -459,7 +473,7 @@ async function loadMyRequests() {
               </div>
             ` : ''}
             ${isProvider && req.status === 'ACCEPTED' ? `
-              <button class="btn btn-sm btn-primary mt-2" onclick="changeReqStatus(${req.idrequest}, 'COMPLETED')">Marcar Completado (Acreditar 90%)</button>
+              <button class="btn btn-sm btn-primary mt-2" onclick="changeReqStatus(${req.idrequest}, 'COMPLETED')">Marcar Completado</button>
             ` : ''}
           </div>
         </div>
@@ -484,11 +498,34 @@ async function changeReqStatus(id, status) {
   loadMyRequests();
 }
 
-// Renderizar Perfil
-function renderProfile() {
+// Iniciar vinculación OAuth con Mercado Pago (para Prestadores)
+async function connectMercadoPago() {
+  try {
+    const res = await fetch('/api/mp/connect-url', {
+      headers: { 'Authorization': `Bearer ${token}` }
+    });
+    const data = await res.json();
+    if (data.ok && data.url) {
+      window.location.href = data.url;
+    } else {
+      alert(data.mensaje || 'No se pudo generar el enlace de vinculación de Mercado Pago.');
+    }
+  } catch (err) {
+    alert('Error de conexión con el servidor al vincular Mercado Pago.');
+  }
+}
+
+// Renderizar Perfil (con estado real de vinculación MP)
+async function renderProfile() {
   if (!currentUser) return;
   const initials = `${currentUser.name[0] || ''}${currentUser.lastname?.[0] || ''}`.toUpperCase();
   const gpsText = userCoords ? `Lat: ${userCoords.lat}, Lon: ${userCoords.lon}` : 'Zona Sur / Lanús (GPS disponible)';
+  const isProvider = currentUser.role === 'PROVIDER' || currentUser.role === 'ADMIN';
+
+  let mpSectionHtml = '';
+  if (isProvider) {
+    mpSectionHtml = `<p class="mb-3"><strong>Cuenta Mercado Pago:</strong> <span id="mpAccountStatus" class="text-muted">Verificando estado...</span></p>`;
+  }
 
   document.getElementById('profileCard').innerHTML = `
     <div class="d-flex align-items-center gap-3 pb-3 border-bottom mb-3">
@@ -503,9 +540,33 @@ function renderProfile() {
     <p class="mb-2"><strong>Tipo de Usuario:</strong> <span class="badge bg-primary bg-opacity-10 text-primary">${currentUser.role}</span></p>
     <p class="mb-2"><strong>Teléfono:</strong> ${currentUser.phone || 'No especificado'}</p>
     <p class="mb-2"><strong>Ubicación GPS Actual:</strong> ${gpsText}</p>
-    <p class="mb-3"><strong>Cuenta Mercado Pago:</strong> <span class="text-success fw-semibold"><i class="bi bi-check-circle-fill"></i> Vinculada (Liquidación 90% neto)</span></p>
+    ${mpSectionHtml}
     <button class="btn btn-outline-danger w-100 rounded-3" onclick="logout()">Cerrar Sesión</button>
   `;
+
+  if (isProvider) {
+    try {
+      const res = await fetch('/api/mp/status', {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      const data = await res.json();
+      const statusEl = document.getElementById('mpAccountStatus');
+      if (!statusEl) return;
+
+      if (data.ok && data.connected) {
+        statusEl.innerHTML = `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill"></i> Vinculada (ID: ${data.mp_user_id} · Liquidación 90% neto)</span>`;
+      } else {
+        statusEl.innerHTML = `
+          <span class="text-warning-emphasis fw-semibold d-block mb-2"><i class="bi bi-exclamation-triangle-fill"></i> No vinculada (requerida para cobrar)</span>
+          <button type="button" class="btn btn-mp btn-sm w-100" onclick="connectMercadoPago()">
+            <i class="bi bi-link-45deg"></i> Vincular mi Mercado Pago
+          </button>
+        `;
+      }
+    } catch (err) {
+      console.error('Error consultando estado MP:', err);
+    }
+  }
 }
 
 function logout() {

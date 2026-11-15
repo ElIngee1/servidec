@@ -153,6 +153,9 @@ model users {
   reviews_reviews_client_idTousers     reviews[]          @relation("reviews_client_idTousers")
   reviews_reviews_provider_idTousers   reviews[]          @relation("reviews_provider_idTousers")
   services                             services[]
+  mp_user_id       String?  @db.VarChar(100)
+  mp_access_token  String?  @db.Text
+  mp_refresh_token String?  @db.Text
 
   @@index([latitude, longitude], map: "idx_location")
 }

@@ -14,11 +14,13 @@ const userRoutes = require('./src/routes/userRoutes');
 const authRoutes = require('./src/routes/authRoutes'); // 👈 Se agregó "src/"
 const serviceRoutes = require('./src/routes/serviceRoutes');
 const requestRoutes = require('./src/routes/requestRoutes');
+const mpRoutes = require('./src/routes/mpRoutes');
 
 // Vincular Rutas Principales
 app.use('/api/auth', authRoutes);
 app.use('/api/servicios', serviceRoutes);
 app.use('/api/usuarios', userRoutes);
+app.use('/api/mp', mpRoutes);
 app.use('/api/solicitudes', requestRoutes);
 
 // Arrancar Servidor
