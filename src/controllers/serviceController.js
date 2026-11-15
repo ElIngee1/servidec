@@ -4,7 +4,7 @@ const prisma = new PrismaClient();
 const createService = async (req, res) => {
   try {
     const  { title, description, price, category_id } = req.body;
-    const provider_id = req.user.id; // Obtener el ID del proveedor desde el token JWT
+    const provider_id = req.user.id; 
 
     const newService = await prisma.services.create({
       data: {

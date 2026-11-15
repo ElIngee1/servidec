@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 
 const checkAuth = (req, res, next) => {
-  // 1. Extraer el header Authorization ("Bearer TOKEN_AQUI")
+  // 1. Extraer el header Authorization 
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -18,10 +18,10 @@ const checkAuth = (req, res, next) => {
     // 3. Verificar que el token sea válido usando la clave secreta
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'secretkey');
 
-    // 4. Guardar los datos del usuario decodificado en req.user
+   
     req.user = decoded;
 
-    // 5. ¡Pase libre al siguiente middleware o controlador!
+   
     next();
   } catch (error) {
     return res.status(401).json({

@@ -14,7 +14,7 @@ document.addEventListener('DOMContentLoaded', () => {
   loadCategories();
   loadServices();
 
-  // Detectar retorno desde Mercado Pago (OAuth o Checkout Pro)
+  // Detectar retorno desde Mercado Pago 
   const params = new URLSearchParams(window.location.search);
   const mpStatus = params.get('mp_status');
   const payStatus = params.get('payment_status');
@@ -189,7 +189,7 @@ function goToCheckout(srv) {
   showView('mercadopago');
 }
 
-// Crear preferencia en Mercado Pago y redirigir a Checkout Pro (o registrar si es Efectivo)
+// Crear preferencia en Mercado Pago y redirigir a Checkout Pro 
 async function confirmHireAndPay() {
   if (!selectedService) {
     alert('Primero elegí un servicio desde la pestaña Trabajos.');
@@ -236,7 +236,7 @@ async function confirmHireAndPay() {
     return;
   }
 
-  // Flujo oficial Mercado Pago Checkout Pro con Split 90/10
+  
   try {
     const res = await fetch('/api/mp/create-preference', {
       method: 'POST',
@@ -262,7 +262,7 @@ async function confirmHireAndPay() {
   }
 }
 
-// Publicar nuevo servicio (/api/servicios)
+// Publicar nuevo servicio 
 async function handleCreateService(e) {
   e.preventDefault();
   const payload = {
@@ -294,7 +294,7 @@ async function handleCreateService(e) {
   }
 }
 
-// Capturar Geolocalización HTML5 de Alta Precisión + Dirección automática
+
 function captureGPS() {
   const statusEl = document.getElementById('gpsStatus');
   const addressInput = document.getElementById('regAddress');
@@ -345,7 +345,7 @@ function captureGPS() {
   );
 }
 
-// Registro (/api/auth/register) enviando ubicación y coordenadas reales
+// Registro 
 async function handleRegister(e) {
   e.preventDefault();
   const payload = {
@@ -378,7 +378,7 @@ async function handleRegister(e) {
   }
 }
 
-// Login (/api/auth/login)
+// Login 
 async function handleLogin(e) {
   e.preventDefault();
   const email = document.getElementById('loginEmail').value;
@@ -406,7 +406,7 @@ async function handleLogin(e) {
   }
 }
 
-// Cargar Mis Solicitudes + Liquidación 90% Prestador / 10% Servidec + Chat Interno
+// Cargar Mis Solicitudes + Liquidación 
 async function loadMyRequests() {
   try {
     const res = await fetch('/api/solicitudes/mis-solicitudes', {
@@ -540,7 +540,7 @@ async function changeReqStatus(id, status) {
   loadMyRequests();
 }
 
-// Iniciar vinculación OAuth con Mercado Pago (para Prestadores)
+// Iniciar vinculación OAuth con Mercado Pago 
 async function connectMercadoPago() {
   try {
     const res = await fetch('/api/mp/connect-url', {
@@ -557,7 +557,7 @@ async function connectMercadoPago() {
   }
 }
 
-// Renderizar Perfil (con estado real de vinculación MP)
+// Renderizar Perfil 
 async function renderProfile() {
   if (!currentUser) return;
   const initials = `${currentUser.name[0] || ''}${currentUser.lastname?.[0] || ''}`.toUpperCase();
@@ -620,9 +620,7 @@ function logout() {
   showView('trabajos');
 }
 
-// ==========================================
-// CHAT INTERNO POR SOLICITUD
-// ==========================================
+
 let activeChatRequestId = null;
 let chatPollInterval = null;
 let chatModalInstance = null;

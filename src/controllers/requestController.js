@@ -123,7 +123,7 @@ const getMyRequests = async (req, res) => {
   }
 };
 
-// 4. Actualizar estado y liberar el 90% al prestador (10% comisión Servidec) al completar
+
 const updateRequestStatus = async (req, res) => {
   try {
     const { id } = req.params;

@@ -88,7 +88,7 @@ const getMpStatus = async (req, res) => {
   }
 };
 
-// 4. Crear preferencia Checkout Pro con Split 90% Prestador / 10% Servidec
+
 const createPreference = async (req, res) => {
   try {
     const clientId = Number(req.user.idusers || req.user.id);
