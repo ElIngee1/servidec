@@ -1,0 +1,194 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model categories {
+  idcategory  Int        @id @default(autoincrement())
+  name        String     @unique(map: "name") @db.VarChar(50)
+  description String?    @db.Text
+  icon_url    String?    @db.VarChar(255)
+  services    services[]
+}
+
+model chats {
+  idchat     Int        @id @default(autoincrement())
+  request_id Int        @unique(map: "request_id")
+  created_at DateTime   @default(now()) @db.Timestamp(0)
+  requests   requests   @relation(fields: [request_id], references: [idrequest], onDelete: Cascade, onUpdate: Restrict, map: "fk_chats_request")
+  messages   messages[]
+}
+
+model messages {
+  idmessage  Int      @id @default(autoincrement())
+  chat_id    Int
+  sender_id  Int
+  message    String   @db.Text
+  is_read    Boolean? @default(false)
+  created_at DateTime @default(now()) @db.Timestamp(0)
+  chats      chats    @relation(fields: [chat_id], references: [idchat], onDelete: Cascade, onUpdate: Restrict, map: "fk_messages_chat")
+  users      users    @relation(fields: [sender_id], references: [idusers], onUpdate: Restrict, map: "fk_messages_sender")
+
+  @@index([chat_id], map: "fk_messages_chat")
+  @@index([sender_id], map: "fk_messages_sender")
+}
+
+model notifications {
+  idnotification Int      @id @default(autoincrement())
+  user_id        Int
+  title          String   @db.VarChar(100)
+  message        String   @db.Text
+  is_read        Boolean? @default(false)
+  created_at     DateTime @default(now()) @db.Timestamp(0)
+  users          users    @relation(fields: [user_id], references: [idusers], onDelete: Cascade, onUpdate: Restrict, map: "fk_notifications_user")
+
+  @@index([user_id], map: "fk_notifications_user")
+}
+
+model payments {
+  idpayment                 Int                      @id @default(autoincrement())
+  request_id                Int                      @unique(map: "request_id")
+  amount                    Decimal                  @db.Decimal(10, 2)
+  payment_method            payments_payment_method
+  payment_status            payments_payment_status? @default(PENDING)
+  mercadopago_payment_id    String?                  @db.VarChar(255)
+  mercadopago_preference_id String?                  @db.VarChar(255)
+  created_at                DateTime                 @default(now()) @db.Timestamp(0)
+  requests                  requests                 @relation(fields: [request_id], references: [idrequest], onUpdate: Restrict, map: "fk_payments_request")
+}
+
+model requests {
+  idrequest                         Int              @id @default(autoincrement())
+  client_id                         Int
+  provider_id                       Int
+  service_id                        Int
+  status                            requests_status? @default(PENDING)
+  scheduled_date                    DateTime?        @db.DateTime(0)
+  address                           String?          @db.VarChar(255)
+  details                           String?          @db.Text
+  created_at                        DateTime         @default(now()) @db.Timestamp(0)
+  chats                             chats?
+  payments                          payments?
+  users_requests_client_idTousers   users            @relation("requests_client_idTousers", fields: [client_id], references: [idusers], onUpdate: Restrict, map: "fk_requests_client")
+  users_requests_provider_idTousers users            @relation("requests_provider_idTousers", fields: [provider_id], references: [idusers], onUpdate: Restrict, map: "fk_requests_provider")
+  services                          services         @relation(fields: [service_id], references: [idservices], onUpdate: Restrict, map: "fk_requests_service")
+  reviews                           reviews?
+
+  @@index([client_id], map: "fk_requests_client")
+  @@index([provider_id], map: "fk_requests_provider")
+  @@index([service_id], map: "fk_requests_service")
+}
+
+model reviews {
+  idreview                         Int      @id @default(autoincrement())
+  request_id                       Int      @unique(map: "request_id")
+  client_id                        Int
+  provider_id                      Int
+  rating                           Int
+  comment                          String?  @db.Text
+  created_at                       DateTime @default(now()) @db.Timestamp(0)
+  users_reviews_client_idTousers   users    @relation("reviews_client_idTousers", fields: [client_id], references: [idusers], onUpdate: Restrict, map: "fk_reviews_client")
+  users_reviews_provider_idTousers users    @relation("reviews_provider_idTousers", fields: [provider_id], references: [idusers], onUpdate: Restrict, map: "fk_reviews_provider")
+  requests                         requests @relation(fields: [request_id], references: [idrequest], onUpdate: Restrict, map: "fk_reviews_request")
+
+  @@index([client_id], map: "fk_reviews_client")
+  @@index([provider_id], map: "fk_reviews_provider")
+}
+
+model service_images {
+  idimage    Int      @id @default(autoincrement())
+  service_id Int
+  image_url  String   @db.VarChar(255)
+  created_at DateTime @default(now()) @db.Timestamp(0)
+  services   services @relation(fields: [service_id], references: [idservices], onDelete: Cascade, onUpdate: Restrict, map: "fk_service_images_service")
+
+  @@index([service_id], map: "fk_service_images_service")
+}
+
+model services {
+  idservices     Int              @id @default(autoincrement())
+  title          String           @db.VarChar(100)
+  description    String           @db.Text
+  price          Decimal          @db.Decimal(10, 2)
+  availability   Boolean?         @default(true)
+  provider_id    Int
+  category_id    Int
+  created_at     DateTime         @default(now()) @db.Timestamp(0)
+  requests       requests[]
+  service_images service_images[]
+  categories     categories       @relation(fields: [category_id], references: [idcategory], onUpdate: Restrict, map: "fk_services_category")
+  users          users            @relation(fields: [provider_id], references: [idusers], onDelete: Cascade, onUpdate: Restrict, map: "fk_services_provider")
+
+  @@index([category_id], map: "fk_services_category")
+  @@index([provider_id], map: "fk_services_provider")
+}
+
+model users {
+  idusers                              Int                @id @default(autoincrement())
+  firebase_uid                         String?            @unique(map: "firebase_uid") @db.VarChar(128)
+  name                                 String             @db.VarChar(45)
+  lastname                             String             @db.VarChar(45)
+  email                                String             @unique(map: "email") @db.VarChar(100)
+  password                             String?            @db.VarChar(255) 
+  phone                                String             @db.VarChar(20)
+  role                                 users_role         @default(CLIENT)
+  profile_image                        String?            @db.VarChar(255)
+  location                             String?            @db.VarChar(100)
+  latitude                             Decimal?           @db.Decimal(10, 8)
+  longitude                            Decimal?           @db.Decimal(11, 8)
+  completed_jobs_count                 Int?               @default(0)
+  average_rating                       Decimal?           @default(0.00) @db.Decimal(3, 2)
+  badge_level                          users_badge_level? @default(BRONZE)
+  badge_text                           String?            @default("Prestador Novato") @db.VarChar(50)
+  created_at                           DateTime           @default(now()) @db.Timestamp(0)
+  updated_at                           DateTime           @default(now()) @db.Timestamp(0)
+  messages                             messages[]
+  notifications                        notifications[]
+  requests_requests_client_idTousers   requests[]         @relation("requests_client_idTousers")
+  requests_requests_provider_idTousers requests[]         @relation("requests_provider_idTousers")
+  reviews_reviews_client_idTousers     reviews[]          @relation("reviews_client_idTousers")
+  reviews_reviews_provider_idTousers   reviews[]          @relation("reviews_provider_idTousers")
+  services                             services[]
+
+  @@index([latitude, longitude], map: "idx_location")
+}
+
+enum payments_payment_method {
+  CARD
+  TRANSFER
+  CASH
+  MERCADOPAGO
+}
+
+enum payments_payment_status {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum requests_status {
+  PENDING
+  ACCEPTED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+enum users_role {
+  CLIENT
+  PROVIDER
+  ADMIN
+}
+
+enum users_badge_level {
+  BRONZE
+  SILVER
+  GOLD
+  PLATINUM
+  LEGEND
+}
