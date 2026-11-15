@@ -406,7 +406,7 @@ async function handleLogin(e) {
   }
 }
 
-// Cargar Mis Solicitudes + Liquidación 90% Prestador / 10% Servidec
+// Cargar Mis Solicitudes + Liquidación 90% Prestador / 10% Servidec + Chat Interno
 async function loadMyRequests() {
   try {
     const res = await fetch('/api/solicitudes/mis-solicitudes', {
@@ -485,30 +485,38 @@ async function loadMyRequests() {
         ? req.users_requests_client_idTousers
         : req.users_requests_provider_idTousers;
       const otherLabel = isProvider ? 'Cliente' : 'Prestador';
+      const safeTitle = (req.services?.title || 'Trabajo').replace(/'/g, '');
 
       return `
         <div class="col-md-6">
-          <div class="card border-0 shadow-sm p-3 rounded-4 h-100">
-            <div class="d-flex justify-content-between align-items-center mb-2">
-              <span class="fw-bold">${req.services?.title || 'Servicio'}</span>
-              <span class="badge bg-${badgeColor}">${statusLabel}</span>
-            </div>
-            <div class="fw-bold text-dark mb-2">
-              Total: $${montoTotal.toLocaleString('es-AR')} ARS 
-              <span class="badge bg-light text-dark border ms-1">${metodo}</span>
-            </div>
-            ${otherPerson ? `<div class="small text-muted mb-1"><strong>${otherLabel}:</strong> ${otherPerson.name} ${otherPerson.lastname || ''} ${otherPerson.phone ? `(${otherPerson.phone})` : ''}</div>` : ''}
-            <div class="small text-muted mb-1"><strong>Dirección:</strong> ${req.address}</div>
-            <div class="small mb-2"><strong>Liquidación:</strong> ${escrowText}</div>
-            ${isProvider && req.status === 'PENDING' ? `
-              <div class="d-flex gap-2 mt-2">
-                <button class="btn btn-sm btn-success" onclick="changeReqStatus(${req.idrequest}, 'ACCEPTED')">Aceptar Trabajo</button>
-                <button class="btn btn-sm btn-outline-danger" onclick="changeReqStatus(${req.idrequest}, 'REJECTED')">Rechazar</button>
+          <div class="card border-0 shadow-sm p-3 rounded-4 h-100 d-flex flex-column justify-content-between">
+            <div>
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="fw-bold">${req.services?.title || 'Servicio'}</span>
+                <span class="badge bg-${badgeColor}">${statusLabel}</span>
               </div>
-            ` : ''}
-            ${isProvider && req.status === 'ACCEPTED' ? `
-              <button class="btn btn-sm btn-primary mt-2" onclick="changeReqStatus(${req.idrequest}, 'COMPLETED')">Marcar Completado</button>
-            ` : ''}
+              <div class="fw-bold text-dark mb-2">
+                Total: $${montoTotal.toLocaleString('es-AR')} ARS 
+                <span class="badge bg-light text-dark border ms-1">${metodo}</span>
+              </div>
+              ${otherPerson ? `<div class="small text-muted mb-1"><strong>${otherLabel}:</strong> ${otherPerson.name} ${otherPerson.lastname || ''} ${otherPerson.phone ? `(${otherPerson.phone})` : ''}</div>` : ''}
+              <div class="small text-muted mb-1"><strong>Dirección:</strong> ${req.address}</div>
+              <div class="small mb-2"><strong>Liquidación:</strong> ${escrowText}</div>
+            </div>
+            <div>
+              ${isProvider && req.status === 'PENDING' ? `
+                <div class="d-flex gap-2 mt-2">
+                  <button class="btn btn-sm btn-success" onclick="changeReqStatus(${req.idrequest}, 'ACCEPTED')">Aceptar Trabajo</button>
+                  <button class="btn btn-sm btn-outline-danger" onclick="changeReqStatus(${req.idrequest}, 'REJECTED')">Rechazar</button>
+                </div>
+              ` : ''}
+              ${isProvider && req.status === 'ACCEPTED' ? `
+                <button class="btn btn-sm btn-primary mt-2 w-100" onclick="changeReqStatus(${req.idrequest}, 'COMPLETED')">Marcar Completado</button>
+              ` : ''}
+              <button class="btn btn-outline-primary btn-sm mt-2 w-100 fw-semibold" onclick="openChat(${req.idrequest}, '${safeTitle}')">
+                <i class="bi bi-chat-dots"></i> Abrir Chat
+              </button>
+            </div>
           </div>
         </div>
       `;
@@ -610,4 +618,89 @@ function logout() {
   currentUser = null;
   updateUIByRole();
   showView('trabajos');
+}
+
+// ==========================================
+// CHAT INTERNO POR SOLICITUD
+// ==========================================
+let activeChatRequestId = null;
+let chatPollInterval = null;
+let chatModalInstance = null;
+
+function openChat(requestId, serviceTitle) {
+  activeChatRequestId = requestId;
+  document.getElementById('chatModalTitle').innerHTML = `<i class="bi bi-chat-dots-fill"></i> Chat · ${serviceTitle}`;
+
+  const modalEl = document.getElementById('chatModal');
+  if (!chatModalInstance) {
+    chatModalInstance = new bootstrap.Modal(modalEl);
+    modalEl.addEventListener('hidden.bs.modal', () => {
+      clearInterval(chatPollInterval);
+      activeChatRequestId = null;
+    });
+  }
+
+  chatModalInstance.show();
+  fetchChatMessages();
+  clearInterval(chatPollInterval);
+  chatPollInterval = setInterval(fetchChatMessages, 4000);
+}
+
+async function fetchChatMessages() {
+  if (!activeChatRequestId || !token) return;
+  const myId = Number(currentUser?.idusers || currentUser?.id);
+
+  try {
+    const res = await fetch(`/api/chat/${activeChatRequestId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await res.json();
+    if (!data.ok) return;
+
+    const box = document.getElementById('chatMessagesBox');
+    if (!data.messages.length) {
+      box.innerHTML = '<div class="text-center text-muted small mt-5">Todavía no hay mensajes. ¡Escribí el primero para coordinar!</div>';
+      return;
+    }
+
+    box.innerHTML = data.messages.map((m) => {
+      const isMine = Number(m.sender_id) === myId;
+      const time = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      return `
+        <div class="d-flex flex-column ${isMine ? 'align-items-end' : 'align-items-start'} mb-2">
+          <div class="px-3 py-2 rounded-4 shadow-sm ${isMine ? 'bg-primary text-white' : 'bg-white text-dark border'}" style="max-width: 80%;">
+            ${!isMine ? `<div class="fw-bold text-primary" style="font-size: 0.72rem;">${m.users?.name || 'Usuario'}</div>` : ''}
+            <div style="font-size: 0.9rem; word-break: break-word;">${m.message}</div>
+            <div class="text-end opacity-75" style="font-size: 0.65rem;">${time}</div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    box.scrollTop = box.scrollHeight;
+  } catch (_) {}
+}
+
+async function handleSendChat(e) {
+  e.preventDefault();
+  if (!activeChatRequestId || !token) return;
+  const input = document.getElementById('chatInput');
+  const message = input.value.trim();
+  if (!message) return;
+
+  input.value = '';
+
+  try {
+    await fetch(`/api/chat/${activeChatRequestId}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify({ message })
+    });
+    fetchChatMessages();
+  } catch (_) {
+    alert('No se pudo enviar el mensaje.');
+  }
 }

@@ -15,6 +15,7 @@ const authRoutes = require('./src/routes/authRoutes'); // 👈 Se agregó "src/"
 const serviceRoutes = require('./src/routes/serviceRoutes');
 const requestRoutes = require('./src/routes/requestRoutes');
 const mpRoutes = require('./src/routes/mpRoutes');
+const chatRoutes = require('./src/routes/chatRoutes');
 
 // Vincular Rutas Principales
 app.use('/api/auth', authRoutes);
@@ -22,6 +23,7 @@ app.use('/api/servicios', serviceRoutes);
 app.use('/api/usuarios', userRoutes);
 app.use('/api/mp', mpRoutes);
 app.use('/api/solicitudes', requestRoutes);
+app.use('/api/chat', chatRoutes);
 
 // Arrancar Servidor
 const PORT = process.env.PORT || 3000;
